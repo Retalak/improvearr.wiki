@@ -1,4 +1,4 @@
-Rules can be configured through the web UI, or through config.yml.
+Rules can be configured through the web UI, or through config.yml. Every rule can be set globally under `rules:` and overridden per Sonarr/Radarr instance under that instance's own `rules:`.
 
 | Rule | What it does | Default | Example |
 |---|---|---|---|
@@ -25,4 +25,4 @@ Rules can be configured through the web UI, or through config.yml.
 | `reject_action` | What **Reject** in the UI does to a download improvearr already started: `keep` (leave it in the download client) or `delete` (remove it and its files). | `keep` | `delete` |
 | `missing` | What to do with releases for items that have no file yet: `ignore` (leave them to the *arr's own RSS) or `passthrough` (push them straight to the *arr). With `ignore`, if the *arr is already downloading a first file, releases are judged against that download instead: better ones are held until it has been imported, then re-checked against the new file. | `ignore` | `passthrough` |
 
-Every rule can be set globally under `rules:` and overridden per Sonarr/Radarr instance under that instance's own `rules:`. Durations use Go syntax (`90m`, `6h`, `72h`; there is no `d` unit).
+Durations use Go syntax (`90m`, `6h`, `72h`; there is no `d` unit).
