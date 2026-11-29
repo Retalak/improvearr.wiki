@@ -86,10 +86,10 @@ There is one exception: the *arrs grab **propers and repacks** of a file's quali
 To have the *arr handle downloading instead of improvearr, set `mode: push` and `missing: passthrough` on an instance. Releases are sent to the *arr's `/api/v3/release/push`, and the *arr grabs and imports them itself.
 
 Requirements:
-- Keep **Upgrades Allowed** on.
-- Leave *Propers and Repacks* on *Prefer and Upgrade* if improvearr should push them: with *Do not upgrade automatically* the *arr refuses pushed propers/repacks. Even then the *arr refuses a PROPER for a file added more than 7 days ago; improvearr doesn't check that, so such pushes show as rejected by the *arr.
-- Make improvearr the only source of releases in the *arr to avoid upgrades bypassing improvearr
+- Make improvearr the only source of releases in the *arr to avoid upgrades bypassing improvearr (not including automatic/manual search):
   - Turn off RSS for every indexer in the *arr. A Prowlarr sync profile with RSS disabled works for this.
   - Stop other apps, such as autobrr, from pushing releases to the *arr.
+- Keep **Upgrades Allowed** on.
+- Leave *Propers and Repacks* on *Prefer and Upgrade* if improvearr should push them for the *arr to download. With *Do not upgrade automatically*, the *arr refuses propers/repacks pushed using `/api/v3/release/push` - regardless of CF score. So it cannot be used if you want propers/repacks in push mode. Set to *Do not prefer* to disable.
 
 **Trade-offs:** Import gates (schedule, Tracearr watch check) are only checked when the release is pushed to the *arr. Once the download finishes, the *arr imports it right away.
