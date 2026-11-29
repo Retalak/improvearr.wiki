@@ -1,4 +1,4 @@
-See [Installing](https://github.com/Retalak/improvearr#installing) to get improvearr running. Then open http://localhost:7979 (or your server's address). The UI has these tabs:
+Open http://localhost:7979 (or your server's address). The UI has these tabs:
 - **Queue:** held releases and when each is due, with *Grab now* and *Reject* buttons.
 - **Active:** downloads and pending imports, with progress and why they are waiting, plus an *Import now* button that skips the schedule and playback check.
 - **Upgraded**, **Rejected** and **All releases:** history.
