@@ -71,7 +71,7 @@ Download removed from the client by hand | Release marked failed (not blockliste
 
 ## Why this lets you turn "Upgrades Allowed" off
 
-Sonarr and Radarr check **Upgrades Allowed** only when *they* grab a release (RSS, search, `/release/push`). The import step, manual import included, never looks at it. So with improvearr in import mode you can:
+Sonarr and Radarr check **Upgrades Allowed** only when *they* grab a release (RSS, search, `/release/push`). The <code>ManualImport</code> API endpoint never looks at it. So with improvearr in import mode you can:
 
 - keep **RSS on** in Sonarr/Radarr, so new episodes and movies are grabbed as normal;
 - turn **Upgrades Allowed off** in your quality profiles, so the *arrs never upgrade anything themselves;
