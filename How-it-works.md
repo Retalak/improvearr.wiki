@@ -1,16 +1,77 @@
 ## Import Mode (default, recommended)
 
-improvearr downloads upgrades **itself**, into a download client category Sonarr/Radarr don't watch. When the rules allow, it asks the *arr to import the file with a **manual import**:
+improvearr downloads upgrades **itself**, into a download client category Sonarr/Radarr doesn't watch. When the rules allow, it asks the *arr to import the file with a **manual import**:
 
 <img alt="Release pipeline" src="https://github.com/Retalak/improvearr/raw/main/docs/release-pipeline.png" />
 
-1. **Evaluate.** improvearr calls the *arr's `/api/v3/parse` to get the matched episodes or movie, the detected quality and the custom format score. It compares those with the existing file and the quality profile the way the *arrs do: quality rank (groups count as equal), cutoff, propers/repacks, `minFormatScore`, `cutoffFormatScore` and `minUpgradeFormatScore`. Then it checks the upgrade limit. Like the *arrs, it lets a proper/repack of the existing file's exact quality through even when the cutoff is met or Upgrades Allowed is off, and takes a REPACK only from the existing file's release group (when both groups are known; a PROPER needs no match). Propers/repacks follow the *arr's **Propers and Repacks** setting (Media Management): with *Do not prefer* revisions are ignored, so a proper/repack only qualifies if its custom format score is enough of an upgrade. With *Do not upgrade automatically* in push mode, the *arr refuses to grab a proper/repack of the file's quality, and so does improvearr. Either way the status starts with "repacks not preferred". In import mode *Do not upgrade automatically* still counts them, since the *arr's import takes them. The release is also judged against anything for the same episodes or movie in the *arr's queue: it must beat that download too, and waits for it to land before it is grabbed.
-2. **Hold.** A qualifying release is held until the delay ends. The delay starts with the first qualifying release for the item, and later releases join the same hold. Releases that share an episode share a hold too: a season pack joins the hold of any single episode from it that is already waiting (and links the holds of several), and gets only the time left on it. The best one wins: quality rank first, then CF score, then revision, then the release covering more episodes, so a season pack wins a tie with a single episode. With `repacks_skip_delay`, a proper/repack of the existing file's quality is due straight away instead; it doesn't start or join the hold, and releases already waiting for the item stay queued and are re-checked once it's done. A release that meets `delay_bypass_quality` and/or `delay_bypass_format_score` (both, when both are set) ends the hold at once instead, and the best release in it is grabbed on the next tick.
-3. **Download.** The winner goes to qBittorrent or SABnzbd in improvearr's own category. If qBittorrent already has the torrent in another category (usually the *arr's own grab of the same release), the release is rejected instead: improvearr never takes over a download it didn't start. When a hold has a season pack and single episodes, each episode goes to the best release that upgrades it, and every release that wins episodes is downloaded side by side; each one imports only the episodes it won. A season pack must still win its `pack_min_upgrade_percent` share of the episodes it upgrades, and a single file for several episodes must win all of them; otherwise their episodes go to the next best release. Releases that win nothing stay held as a fallback: if the release that beat them fails (to start, to download or to import), they are chosen again; once it is imported, they are re-checked and superseded if they are no longer an upgrade. Episodes already downloading in another release stay with it: a release that needs them waits, and is re-checked against the result once it's done. A release waiting on episodes that are all in flight isn't re-checked with Sonarr until they land, and `max_hold` doesn't count the time it waits. After a download client failure, a fallback takes over only `fallback_delay` later. In push mode releases are pushed whole: the release covering the most episodes among those that are the best (or tied) for every episode they cover goes first, along with any like it that share no episode with it. Releases it covers are superseded; the rest wait until Sonarr's download of it has left Sonarr's queue, then are re-checked. The Queue tab shows each hold's likely picks, and a release that will import only some of its episodes is tagged with them.
-4. **Import gates.** Once the download finishes, improvearr waits until the schedule allows an import and Tracearr shows nobody watching. If Tracearr can't be reached, improvearr does not import.
-5. **Validate.** improvearr asks the *arr for a manual-import preview of the download (`GET /api/v3/manualimport`). That runs the *arr's own import checks (sample, unpacking, not an upgrade, …) and reports the real file's quality and custom format score. improvearr checks the upgrade rules again against the current file. Files that fail are skipped, and temporary problems (e.g. still unpacking) are retried. If no file is left to import, the release is rejected; the torrent stays in the client to seed (usenet jobs are removed).
-6. **Import and verify.** improvearr runs a `ManualImport` command, using the release title as the folder name so the scene name and custom formats are recorded correctly. Then it checks that the episode/movie file was actually replaced. Upgrade counts go up only when a file is replaced.
-7. **Clean up.** Usenet jobs are removed after import. Torrents keep seeding: `auto` import mode copies them, and the *arr hardlinks when *Use Hardlinks instead of Copy* is on. Set `remove_after_import` to drop them instead. Downloads that don't finish in time (`download_timeout`) are removed and blocklisted; `torrent_timeout_action` can keep timed-out torrents instead. Usenet jobs that fail are removed and blocklisted. A torrent the client reports as errored (`error`/`missingFiles`) is left alone and waited on, so it can recover; only `download_timeout` and `torrent_timeout_action` ever remove it. With `import_mode: move` the *arr moves the files out of the download, so improvearr also removes the torrent from the client (the files stay in the library).
+<html><head></head><body><p>This is the import-mode version. I dropped the push-mode section and the push-only details, and moved the schedule gate into the steps where it applies.</p>
+<h2>How it works</h2>
+<h3>1. Evaluate</h3>
+<p>improvearr sends the release title to the *arr's <code>/api/v3/parse</code> to find the episodes or movie it matches, its quality and its custom format (CF) score. It rejects the release if it is blocklisted or if its item's profile isn't in <code>quality_profiles</code>. Otherwise it compares the release with the existing file, and with any download for the same item in the *arr's queue, using the *arr's own upgrade rules:</p>
+<ul>
+<li><strong>Quality:</strong> the release must rank at or above the existing file. Qualities in the same group rank equal.</li>
+<li><strong>Cutoff:</strong> once the existing file meets both the quality cutoff and <code>cutoffFormatScore</code>, only a proper/repack can upgrade it.</li>
+<li><strong>CF score:</strong> the score must be at least <code>minFormatScore</code>. If the quality doesn't improve, the score must rise by at least <code>minUpgradeFormatScore</code> (or <code>min_format_score_gain</code>, whichever is higher).</li>
+<li><strong>Upgrade limit:</strong> items already upgraded <code>max_upgrades</code> times are skipped. With <code>repacks_bypass_max_upgrades</code>, propers/repacks don't count toward the limit.</li>
+<li><strong>Season packs:</strong> a pack must be an upgrade for at least <code>pack_min_upgrade_percent</code> of its episodes. Only those episodes are imported; the others keep their files.</li>
+</ul>
+<p><em>Upgrades Allowed</em> is ignored. You turn it off so the *arr never upgrades on its own, and improvearr applies the rest of the profile.</p>
+<p>A release that beats a download in the *arr's queue waits for that download to land before it is grabbed.</p>
+<h4>Propers and repacks</h4>
+<p>A proper/repack of the existing file's exact quality gets through even when the cutoff is met. A <strong>REPACK</strong> is accepted only from the existing file's release group, so if either group is unknown it is rejected. A <strong>PROPER</strong> can come from any group.</p>
+<p>The *arr's <em>Media Management → Propers and Repacks</em> setting changes this:</p>
+<ul>
+<li><strong>Prefer and upgrade</strong> or <strong>Do not upgrade automatically:</strong> propers/repacks count as upgrades, because the *arr's import accepts them.</li>
+<li><strong>Do not prefer:</strong> revisions are ignored, so a proper/repack qualifies only if its CF score gain is big enough. Its status starts with "repacks not preferred".</li>
+</ul>
+<h3>2. Hold</h3>
+<p>A qualifying release is held for <code>delay</code>. With <code>delay_factor</code>, the delay is scaled by the existing file's quality, so lower qualities can wait less (or more).</p>
+<ul>
+<li><strong>Shared holds:</strong> the delay starts with the first qualifying release for an item. Later releases for the same episodes join that hold and get only the time left. A season pack joins the hold of any single episode it contains, and can link several holds into one.</li>
+<li><strong>Ranking:</strong> quality first, then CF score, then revision, then the number of episodes covered. So on a tie, a season pack beats a single episode.</li>
+<li><strong>Ending early:</strong> a release that meets <code>delay_bypass_quality</code> and/or <code>delay_bypass_format_score</code> (both, if both are set) ends the hold at once. The best release in the hold is then grabbed on the next tick.</li>
+<li><strong><code>repacks_skip_delay</code>:</strong> a proper/repack of the existing file's quality is due straight away. It doesn't start or join the hold. Other releases for the item keep waiting and are re-checked once it's done.</li>
+<li><strong><code>max_hold</code>:</strong> releases still held this long after their delay ends expire. Time spent waiting on the *arr's queue or on another release in flight doesn't count.</li>
+</ul>
+<p>When the hold ends, each release is re-checked against the library before it is grabbed. If <code>schedule.gate</code> is <code>download</code> or <code>both</code>, the grab waits for an allowed window.</p>
+<h3>3. Download</h3>
+<p>The winner is added to qBittorrent or SABnzbd in improvearr's own category. If qBittorrent already has the torrent in another category (usually the *arr's own grab), the release is rejected: improvearr never takes over a download it didn't start.</p>
+<p>When a hold contains a season pack and single episodes, they are compared episode by episode:</p>
+<ul>
+<li><strong>Who wins what:</strong> each episode goes to the best release that upgrades it. Every release that wins episodes downloads side by side, and each one imports only the episodes it won. The Queue tab shows the likely picks and tags partial winners with their episodes.</li>
+<li><strong>Minimum share:</strong> a season pack must still win <code>pack_min_upgrade_percent</code> of the episodes it upgrades. A single file covering several episodes must win all of them. If either falls short, its episodes go to the next-best release.</li>
+<li><strong>Fallbacks:</strong> releases that win nothing stay held. If the winner fails (to start, download or import), a fallback takes over. After a download-client failure, it waits <code>fallback_delay</code> first. Once the winner is imported, fallbacks are re-checked and superseded if they're no longer an upgrade.</li>
+<li><strong>Episodes in flight:</strong> a release that needs episodes already downloading in another release waits for that release to finish and is then re-checked. While all of its episodes are in flight, it isn't re-checked with Sonarr and <code>max_hold</code> is paused.</li>
+</ul>
+<h3>4. Import gates</h3>
+<p>When the download finishes, the import waits for:</p>
+<ul>
+<li>an allowed <code>schedule</code> window (when <code>gate</code> is <code>import</code>, the default, or <code>both</code>);</li>
+<li>nobody watching on Tracearr, when <code>playback.enabled</code> is on. <code>scope</code> sets how wide the check is: <code>item</code>, <code>series</code> or <code>any</code>. If Tracearr can't be reached, the import waits and retries.</li>
+</ul>
+<h3>5. Validate</h3>
+<p>improvearr asks the *arr for a manual-import preview (<code>GET /api/v3/manualimport</code>). This runs the *arr's own import checks (sample, unpacking, not an upgrade, …) and reports each file's real quality and CF score. The upgrade rules from step 1 are then applied again to each file.</p>
+<ul>
+<li>Files that fail are skipped, and so are smaller duplicates (usually samples) and episodes won by another release.</li>
+<li>Temporary problems, such as a file still unpacking, are retried.</li>
+<li>If the *arr finds no files for 30 minutes, the release fails. This usually means <code>path_mappings</code> is wrong.</li>
+<li>If no file is left to import, the release is rejected. Torrents stay in the client to seed; usenet jobs are removed.</li>
+</ul>
+<h3>6. Import and verify</h3>
+<p>improvearr sends a <code>ManualImport</code> command and uses the release title as the folder name, so the *arr records the right scene name and custom formats. It then checks that the episode or movie file was actually replaced. If nothing was replaced, the release fails and any fallback takes over. Upgrade counts go up only for files that were replaced.</p>
+<h3>7. Clean up</h3>
+
+Situation | What happens
+-- | --
+Usenet job imported | Removed from SABnzbd
+Torrent imported (import_mode: auto or copy) | Keeps seeding. The *arr hardlinks it if Use Hardlinks instead of Copy is on. remove_after_import: true removes it instead
+Torrent imported with import_mode: move | Removed from the client. The files are now in the library
+Usenet job fails | Removed and blocklisted
+Torrent in an error state (error/missingFiles) | Left alone in case it recovers. Only download_timeout can remove it
+download_timeout reached | Usenet: removed and blocklisted. Torrent: follows torrent_timeout_action, which is delete_if_empty by default (removed and blocklisted only if still at 0%, otherwise kept), or delete, or none
+Download removed from the client by hand | Release marked failed (not blocklisted)
+
+</body></html>
 
 ## Why this lets you turn "Upgrades Allowed" off
 
