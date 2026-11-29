@@ -4,8 +4,6 @@ improvearr downloads upgrades **itself**, into a download client category Sonarr
 
 <img alt="Release pipeline" src="https://github.com/Retalak/improvearr/raw/main/docs/release-pipeline.png" />
 
-<html><head></head><body><p>This is the import-mode version. I dropped the push-mode section and the push-only details, and moved the schedule gate into the steps where it applies.</p>
-<h2>How it works</h2>
 <h3>1. Evaluate</h3>
 <p>improvearr sends the release title to the *arr's <code>/api/v3/parse</code> to find the episodes or movie it matches, its quality and its custom format (CF) score. It rejects the release if it is blocklisted or if its item's profile isn't in <code>quality_profiles</code>. Otherwise it compares the release with the existing file, and with any download for the same item in the *arr's queue, using the *arr's own upgrade rules:</p>
 <ul>
@@ -70,8 +68,6 @@ Usenet job fails | Removed and blocklisted
 Torrent in an error state (error/missingFiles) | Left alone in case it recovers. Only download_timeout can remove it
 download_timeout reached | Usenet: removed and blocklisted. Torrent: follows torrent_timeout_action, which is delete_if_empty by default (removed and blocklisted only if still at 0%, otherwise kept), or delete, or none
 Download removed from the client by hand | Release marked failed (not blocklisted)
-
-</body></html>
 
 ## Why this lets you turn "Upgrades Allowed" off
 
