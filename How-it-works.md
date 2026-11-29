@@ -1,6 +1,6 @@
 ## Import Mode (default, recommended)
 
-improvearr downloads upgrades **itself**, into a download client category Sonarr/Radarr doesn't watch. When the rules allow, it asks the *arr to import the file with a **manual import**:
+improvearr downloads upgrades **itself**, into a download client category Sonarr/Radarr doesn't watch. When the rules allow, it asks the *arr to import the file with a **manual import**. With the default configuration, the flow is:
 
 <img alt="Release pipeline" src="https://github.com/Retalak/improvearr/raw/main/docs/release-pipeline.png" />
 
