@@ -21,13 +21,17 @@ The database's layout has a version number (SQLite's `user_version`), and `inter
 
 #### Releasing
 
-1. Move the *Unreleased* entries in [CHANGELOG.md](CHANGELOG.md) under the new version and date, and merge that to `main`.
+1. In new branch from main, move the *Unreleased* entries in [CHANGELOG.md](CHANGELOG.md) under the new version and date.
+2. Also update version numbers in `web/package.json` and `package-lock.json`, and merge the branch to `main`.
 2. Tag the merge commit and push the tag:
    ```bash
-   git tag -a v0.2.0 -m "improvearr 0.2.0"
+   git checkout main && git pull
    ```
    ```bash
-   git push origin v0.2.0
+   git tag -a v0.1.1 -m "v0.1.1"
+   ```
+   ```bash
+   git push origin v0.1.1
    ```
 
 The *Release* workflow then runs the tests, builds the binaries with [GoReleaser](https://goreleaser.com) (`.goreleaser.yaml`), publishes the GitHub Release with checksums and build provenance, and pushes the Docker image to `ghcr.io/retalak/improvearr` with the version tags. A tag with a suffix, such as `v0.2.0-rc.1`, is published as a pre-release and doesn't move `latest` or `0.2`. Every push to `main` also publishes the `edge` image.
