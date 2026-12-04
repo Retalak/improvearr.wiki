@@ -21,7 +21,7 @@ The database's layout has a version number (SQLite's `user_version`), and `inter
 
 #### Releasing
 
-1. In new branch from main, move the *Unreleased* entries in [CHANGELOG.md](CHANGELOG.md) under the new version and date.
+1. In new branch from main, move the *Unreleased* entries in [CHANGELOG.md](CHANGELOG.md) under the new version and date. Add links to bottom of CHANGELOG.md.
 2. Also update version numbers in `web/package.json` and `package-lock.json`, and merge the branch to `main`.
 2. Tag the merge commit and push the tag:
    ```bash
